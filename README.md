@@ -1,3 +1,4 @@
+<img width="1312" height="816" alt="image_17cd72e9" src="https://github.com/user-attachments/assets/bd8fca37-9d42-41dd-a0da-956ebd1c1672" />
 # Storage Booster 2026 // Quantum Storage Core
 
 ![Platform](https://shields.io)

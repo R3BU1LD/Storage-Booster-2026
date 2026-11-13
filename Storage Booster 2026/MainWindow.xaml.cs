@@ -10,15 +10,22 @@ using System.Windows.Media;
 
 namespace Storage_Booster_2026
 {
+    public class DriveDisplayItem
+    {
+        public string Letter { get; set; } = string.Empty;
+        public string DisplayText { get; set; } = string.Empty;
+        public double FreeGB { get; set; }
+        public double TotalGB { get; set; }
+        public double UsedPercentage { get; set; }
+    }
+
     public partial class MainWindow : Window
     {
         private readonly string logFolderPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Storage_Booster_Logs");
 
-        // Geheugen voor de leessnelheden
         private double? huidigeLeesSnelheid = null;
         private double? vorigeLeesSnelheid = null;
 
-        // Geheugen voor de schrijfsnelheden
         private double? huidigeSchrijfSnelheid = null;
         private double? vorigeSchrijfSnelheid = null;
 
@@ -40,50 +47,109 @@ namespace Storage_Booster_2026
         {
             CboDrives.Items.Clear();
             DriveInfo[] allDrives = DriveInfo.GetDrives();
+
             foreach (DriveInfo drive in allDrives)
             {
                 if (drive.DriveType == DriveType.Fixed && drive.IsReady)
                 {
-                    string letter = drive.Name.Replace(":\\", "").ToLower();
-                    CboDrives.Items.Add(letter.ToUpper());
+                    string letter = drive.Name.Replace(":\\", "").ToUpper();
+                    string label = string.IsNullOrWhiteSpace(drive.VolumeLabel) ? "Local Disk" : drive.VolumeLabel;
+                    double totalGB = Math.Round(drive.TotalSize / (1024.0 * 1024.0 * 1024.0), 1);
+                    double freeGB = Math.Round(drive.TotalFreeSpace / (1024.0 * 1024.0 * 1024.0), 1);
+                    double usedPct = totalGB > 0 ? Math.Round(((totalGB - freeGB) / totalGB) * 100, 1) : 0;
+
+                    CboDrives.Items.Add(new DriveDisplayItem
+                    {
+                        Letter = letter.ToLower(),
+                        DisplayText = $"[{letter}:] {label} ({freeGB} GB vrij)",
+                        FreeGB = freeGB,
+                        TotalGB = totalGB,
+                        UsedPercentage = usedPct
+                    });
                 }
             }
+
             if (CboDrives.Items.Count > 0)
             {
                 CboDrives.SelectedIndex = 0;
             }
         }
 
+        private void CboDrives_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (CboDrives.SelectedItem is DriveDisplayItem selected)
+            {
+                double usedGB = Math.Round(selected.TotalGB - selected.FreeGB, 1);
+                LblDriveSpace.Text = $"{usedGB} / {selected.TotalGB} GB ({selected.UsedPercentage}%)";
+                PrgDriveSpace.Value = selected.UsedPercentage;
+                PrgDriveSpace.Foreground = selected.UsedPercentage > 85 ? Brushes.OrangeRed : new SolidColorBrush(Color.FromRgb(0, 240, 255));
+            }
+        }
+
+        private string GetSelectedDriveLetter()
+        {
+            return (CboDrives.SelectedItem as DriveDisplayItem)?.Letter ?? "c";
+        }
+
         private async void BtnRunWinsat_Click(object sender, RoutedEventArgs e)
         {
-            string geselecteerdeSchijf = CboDrives.SelectedItem?.ToString().ToLower() ?? "c";
-
+            string schijf = GetSelectedDriveLetter();
             ZetAppInLaadStatus(true);
-            TxtOutput.Text = $"[Storage Booster 2026] - Winsat uitgebreide benchmark gestart op schijf {geselecteerdeSchijf.ToUpper()}:...\n\n";
-
-            string resultaat = await RunSystemProcessAsync("winsat.exe", $"disk -drive {geselecteerdeSchijf}");
-            TxtOutput.Text += resultaat;
-
-            // Verwerk en vergelijk nu beide waarden
-            VerwerkEnVergelijkWinsatData(resultaat);
-
-            SlaLogOp($"Winsat_Analyse_Schijf_{geselecteerdeSchijf.ToUpper()}", TxtOutput.Text);
+            await VoerBenchmarkUitAsync(schijf, wisOutput: true);
             ZetAppInLaadStatus(false);
         }
 
         private async void BtnRunTrim_Click(object sender, RoutedEventArgs e)
         {
-            string geselecteerdeSchijf = CboDrives.SelectedItem?.ToString().ToLower() ?? "c";
-
+            string schijf = GetSelectedDriveLetter();
             ZetAppInLaadStatus(true);
-            TxtOutput.Text = $"[Storage Booster 2026] - TRIM optimalisatie gestart op schijf {geselecteerdeSchijf.ToUpper()}:...\n";
-            TxtOutput.Text += "Defrag stuurt een TRIM-commando naar je SSD/NVMe om blokken op te schonen.\n\n";
-
-            string resultaat = await RunSystemProcessAsync("defrag.exe", $"{geselecteerdeSchijf}: /O");
-            TxtOutput.Text += resultaat;
-
-            SlaLogOp($"TRIM_Optimalisatie_Schijf_{geselecteerdeSchijf.ToUpper()}", TxtOutput.Text);
+            await VoerTrimUitAsync(schijf, wisOutput: true);
             ZetAppInLaadStatus(false);
+        }
+
+        private async void BtnTurboBoost_Click(object sender, RoutedEventArgs e)
+        {
+            string schijf = GetSelectedDriveLetter();
+            ZetAppInLaadStatus(true);
+
+            TxtOutput.Text = $"[TURBO BOOST // FASE 1/2] TRIM-optimalisatie starten op schijf {schijf.ToUpper()}:...\n\n";
+            await VoerTrimUitAsync(schijf, wisOutput: false);
+
+            TxtOutput.Text += $"\n==================================================\n";
+            TxtOutput.Text += $"[TURBO BOOST // FASE 2/2] Prestatie-verificatie (WinSAT) starten op {schijf.ToUpper()}:...\n\n";
+            await VoerBenchmarkUitAsync(schijf, wisOutput: false);
+
+            LaadSchijfLetters();
+            ZetAppInLaadStatus(false);
+        }
+
+        private async Task VoerBenchmarkUitAsync(string schijf, bool wisOutput)
+        {
+            if (wisOutput)
+            {
+                TxtOutput.Text = $"[QUANTUM CORE] - Winsat uitgebreide benchmark gestart op schijf {schijf.ToUpper()}:...\n\n";
+            }
+
+            string resultaat = await RunSystemProcessAsync("winsat.exe", $"disk -drive {schijf}");
+            TxtOutput.Text += resultaat;
+            TxtOutput.ScrollToEnd();
+
+            VerwerkEnVergelijkWinsatData(resultaat);
+            SlaLogOp($"Winsat_Analyse_Schijf_{schijf.ToUpper()}", TxtOutput.Text);
+        }
+
+        private async Task VoerTrimUitAsync(string schijf, bool wisOutput)
+        {
+            if (wisOutput)
+            {
+                TxtOutput.Text = $"[QUANTUM CORE] - TRIM & Blok-optimalisatie gestart op schijf {schijf.ToUpper()}:...\n\n";
+            }
+
+            string resultaat = await RunSystemProcessAsync("defrag.exe", $"{schijf}: /O");
+            TxtOutput.Text += resultaat;
+            TxtOutput.ScrollToEnd();
+
+            SlaLogOp($"TRIM_Optimalisatie_Schijf_{schijf.ToUpper()}", TxtOutput.Text);
         }
 
         private void BtnOpenLogs_Click(object sender, RoutedEventArgs e)
@@ -109,10 +175,7 @@ namespace Storage_Booster_2026
         {
             try
             {
-                // 1. FILTER LEESSNELHEID (Zoekt naar de regel met Sequential of Read en pakt de MB/s)
                 Match readMatch = Regex.Match(rawText, @"Disk.*Sequential.*Read\s+([\d\.,]+)\s+MB/s", RegexOptions.IgnoreCase);
-
-                // Mocht de specifieke regel missen, pakken we de hoogste algemene MB/s waarde voor lezen
                 if (!readMatch.Success)
                     readMatch = Regex.Match(rawText, @"([\d\.,]+)\s+MB/s");
 
@@ -120,39 +183,40 @@ namespace Storage_Booster_2026
                 {
                     double nieuweLeesSnelheid = double.Parse(readMatch.Groups[1].Value.Replace(',', '.'), CultureInfo.InvariantCulture);
 
+
                     if (huidigeLeesSnelheid.HasValue)
                     {
                         vorigeLeesSnelheid = huidigeLeesSnelheid;
-                        LblPreviousReadSpeed.Text = $"{vorigeLeesSnelheid.Value.ToString("F2")} MB/s";
+                        LblPreviousReadSpeed.Text = $"{vorigeLeesSnelheid.Value:F2} MB/s";
                     }
                     huidigeLeesSnelheid = nieuweLeesSnelheid;
-                    LblReadSpeed.Text = $"{huidigeLeesSnelheid.Value.ToString("F2")} MB/s";
+                    LblReadSpeed.Text = $"{huidigeLeesSnelheid.Value:F2} MB/s";
+                    PbReadSpeed.Value = Math.Min(huidigeLeesSnelheid.Value, PbReadSpeed.Maximum);
 
-                    // Bereken Diff Lezen
                     UpdateDiffUiterlijk(huidigeLeesSnelheid, vorigeLeesSnelheid, LblReadDiffArrow, LblReadDiffPercent);
                 }
 
-                // 2. FILTER SCHRIJFSNELHEID (Zoekt naar de regel met Sequential of Write en pakt de MB/s)
                 Match writeMatch = Regex.Match(rawText, @"Disk.*Sequential.*Write\s+([\d\.,]+)\s+MB/s", RegexOptions.IgnoreCase);
-
                 if (writeMatch.Success)
                 {
                     double nieuweSchrijfSnelheid = double.Parse(writeMatch.Groups[1].Value.Replace(',', '.'), CultureInfo.InvariantCulture);
 
+
                     if (huidigeSchrijfSnelheid.HasValue)
                     {
                         vorigeSchrijfSnelheid = huidigeSchrijfSnelheid;
-                        LblPreviousWriteSpeed.Text = $"{vorigeSchrijfSnelheid.Value.ToString("F2")} MB/s";
+                        LblPreviousWriteSpeed.Text = $"{vorigeSchrijfSnelheid.Value:F2} MB/s";
                     }
                     huidigeSchrijfSnelheid = nieuweSchrijfSnelheid;
-                    LblWriteSpeed.Text = $"{huidigeSchrijfSnelheid.Value.ToString("F2")} MB/s";
+                    LblWriteSpeed.Text = $"{huidigeSchrijfSnelheid.Value:F2} MB/s";
+                    PbWriteSpeed.Value = Math.Min(huidigeSchrijfSnelheid.Value, PbWriteSpeed.Maximum);
 
-                    // Bereken Diff Schrijven
                     UpdateDiffUiterlijk(huidigeSchrijfSnelheid, vorigeSchrijfSnelheid, LblWriteDiffArrow, LblWriteDiffPercent);
                 }
                 else
                 {
-                    LblWriteSpeed.Text = "Niet ondersteund/gemeten";
+                    LblWriteSpeed.Text = "Niet gemeten";
+                    PbWriteSpeed.Value = 0;
                 }
             }
             catch (Exception ex)
@@ -161,7 +225,6 @@ namespace Storage_Booster_2026
             }
         }
 
-        // Universele helper om de pijltjes en procenten te berekenen en te kleuren
         private void UpdateDiffUiterlijk(double? actueel, double? oud, TextBlock arrowLabel, TextBlock percentLabel)
         {
             if (actueel.HasValue && oud.HasValue && oud.Value > 0)
@@ -170,28 +233,28 @@ namespace Storage_Booster_2026
 
                 if (procentueelVerschil > 0.1)
                 {
-                    arrowLabel.Text = "⬆️";
-                    arrowLabel.Foreground = Brushes.Green;
-                    percentLabel.Text = $"+{procentueelVerschil.ToString("F1")}%";
-                    percentLabel.Foreground = Brushes.Green;
+                    arrowLabel.Text = "\uE74A"; // Segoe MDL2 Up Arrow
+                    arrowLabel.Foreground = Brushes.LimeGreen;
+                    percentLabel.Text = $"+{procentueelVerschil:F1}%";
+                    percentLabel.Foreground = Brushes.LimeGreen;
                 }
                 else if (procentueelVerschil < -0.1)
                 {
-                    arrowLabel.Text = "⬇️";
-                    arrowLabel.Foreground = Brushes.Red;
-                    percentLabel.Text = $"{procentueelVerschil.ToString("F1")}%";
-                    percentLabel.Foreground = Brushes.Red;
+                    arrowLabel.Text = "\uE74B"; // Segoe MDL2 Down Arrow
+                    arrowLabel.Foreground = Brushes.OrangeRed;
+                    
+                    percentLabel.Text = $"{procentueelVerschil:F1}%";
+                    percentLabel.Foreground = Brushes.OrangeRed;
                 }
                 else
                 {
-                    arrowLabel.Text = "➡️";
+                    arrowLabel.Text = "\uE72A"; // Segoe MDL2 Right Arrow
                     arrowLabel.Foreground = Brushes.Gray;
                     percentLabel.Text = "0.0%";
                     percentLabel.Foreground = Brushes.Gray;
                 }
             }
         }
-
         private void SlaLogOp(string actieNaam, string logInhoud)
         {
             try
@@ -206,7 +269,6 @@ namespace Storage_Booster_2026
                 TxtOutput.Text += $"\n[FOUT] Kon logbestand niet opslaan: {ex.Message}\n";
             }
         }
-
         private Task<string> RunSystemProcessAsync(string exeName, string arguments)
         {
             return Task.Run(() =>
@@ -215,9 +277,7 @@ namespace Storage_Booster_2026
                 {
                     string system32Path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "System32");
                     string fullPath = Path.Combine(system32Path, exeName);
-
                     if (!File.Exists(fullPath)) return $"Fout: {exeName} niet gevonden op locatie: {fullPath}";
-
                     ProcessStartInfo startInfo = new ProcessStartInfo
                     {
                         FileName = fullPath,
@@ -227,14 +287,17 @@ namespace Storage_Booster_2026
                         UseShellExecute = false,
                         CreateNoWindow = true
                     };
+                    Process? process = Process.Start(startInfo);
+                    if (process == null)
+                    {
+                        return $"Fout bij uitvoeren van {exeName}: het proces kon niet worden gestart.";
+                    }
 
-                    using (Process process = Process.Start(startInfo))
+                    using (process)
                     {
                         string output = process.StandardOutput.ReadToEnd();
                         string error = process.StandardError.ReadToEnd();
                         process.WaitForExit();
-
-
                         if (!string.IsNullOrEmpty(error)) return $"Systeemfoutmelding:\n{error}\n\nOutput:\n{output}";
                         return output;
                     }
@@ -249,26 +312,19 @@ namespace Storage_Booster_2026
         {
             BtnRunWinsat.IsEnabled = !aanHetLaden;
             BtnRunTrim.IsEnabled = !aanHetLaden;
+            BtnTurboBoost.IsEnabled = !aanHetLaden;
             CboDrives.IsEnabled = !aanHetLaden;
-            if (aanHetLaden)
-            {
-                PrgStatus.Visibility = Visibility.Visible;
-                PrgStatus.IsIndeterminate = true;
-            }
-            else
-            {
-                PrgStatus.Visibility = Visibility.Collapsed;
-                PrgStatus.IsIndeterminate = false;
-            }
+            PrgStatus.Visibility = aanHetLaden ? Visibility.Visible : Visibility.Collapsed;
+            PrgStatus.IsIndeterminate = aanHetLaden;
         }
-
+        private void BtnMinimize_Click(object sender, RoutedEventArgs e)
+        {
+            this.WindowState = WindowState.Minimized;
+        }
         private void Button_Click(object sender, RoutedEventArgs e)
         {
-            Close();
+            Application.Current.Shutdown();
         }
-
-
-        // Zorgt ervoor dat het venster versleept kan worden via de header
         private void SystemHeader_MouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
         {
             if (e.ChangedButton == System.Windows.Input.MouseButton.Left)

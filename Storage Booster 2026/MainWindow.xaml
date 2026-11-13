@@ -155,7 +155,7 @@
                     </StackPanel>
 
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                        <TextBlock Text="ADMIN // ACTIVE" FontFamily="Consolas" FontSize="11" Foreground="#00FF66" VerticalAlignment="Center" Margin="0,0,16,0"/>
+                        <TextBlock Text="ADMIN // ACTIVE" FontFamily="Georgia" FontSize="14" Foreground="#00FF66" VerticalAlignment="Center" Margin="0,0,16,0"/>
                         <Button Content="_" Width="30" Height="24" Background="#121B33" Foreground="#00F0FF" BorderBrush="#1E3A5F" BorderThickness="1" FontFamily="Consolas" FontWeight="Bold" Cursor="Hand" Margin="0,0,6,0" Click="BtnMinimize_Click"/>
                         <Button Content="EXIT" Width="54" Height="24" Background="#1F0B12" Foreground="#FF3355" BorderBrush="#FF3355" BorderThickness="1" FontFamily="Consolas" FontWeight="Bold" Cursor="Hand" Click="Button_Click"/>
                     </StackPanel>
@@ -164,6 +164,9 @@
 
             <!-- 01 // DRIVE SELECTIE & KNOPPEN (NU OVER 2 NETTE RIJEN) -->
             <Border Grid.Row="1" Background="#0D1527" BorderBrush="#1E2942" BorderThickness="1" CornerRadius="4" Padding="15" Margin="0,0,0,18">
+                <Border.Effect>
+                    <DropShadowEffect Color="#00F0FF" BlurRadius="16" ShadowDepth="0" Opacity="0.55"/>
+                </Border.Effect>
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -234,6 +237,9 @@
             </Border>
             <!-- 02 // CORE DIAGNOSTICS PANEL -->
             <Border Grid.Row="2" Background="#0D1527" BorderBrush="#1E2942" BorderThickness="1" CornerRadius="4" Padding="20" Margin="0,0,0,18">
+                <Border.Effect>
+                    <DropShadowEffect Color="#00F0FF" BlurRadius="16" ShadowDepth="0" Opacity="0.55"/>
+                </Border.Effect>
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -305,6 +311,9 @@
 
             <!-- 03 // TELEMETRY LOG TERMINAL -->
             <Border Grid.Row="3" Background="#050A14" BorderBrush="#1E2942" BorderThickness="1" CornerRadius="4" Margin="0,0,0,12">
+                <Border.Effect>
+                    <DropShadowEffect Color="#00F0FF" BlurRadius="16" ShadowDepth="0" Opacity="0.55"/>
+                </Border.Effect>
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -317,8 +326,15 @@
                         </StackPanel>
                     </Border>
                     <TextBox Grid.Row="1" x:Name="TxtOutput" TextWrapping="Wrap" AcceptsReturn="True" IsReadOnly="True"
-                             Background="Transparent" Foreground="#00FF66" BorderThickness="0"
-                             FontFamily="Consolas" FontSize="12" VerticalScrollBarVisibility="Auto" Padding="12"/>
+                             Background="Transparent" BorderThickness="0"
+                             FontFamily="Consolas" FontSize="12" VerticalScrollBarVisibility="Auto" Padding="12">
+                        <TextBox.Foreground>
+                            <LinearGradientBrush EndPoint="0.5,1" StartPoint="0.5,0">
+                                <GradientStop Color="#FFEFEFEF"/>
+                                <GradientStop Color="#FF24C70D" Offset="1"/>
+                            </LinearGradientBrush>
+                        </TextBox.Foreground>
+                    </TextBox>
                 </Grid>
             </Border>
 

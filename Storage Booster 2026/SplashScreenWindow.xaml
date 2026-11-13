@@ -24,6 +24,17 @@
                     <TextBlock Text="v2026.4 // NVMe &amp; SSD EDITION" FontFamily="Consolas" FontSize="12" Foreground="#FF9900" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                 </Grid>
             </Border>
+            <TextBox HorizontalAlignment="Center" Margin="0,146,0,0" TextWrapping="Wrap" Text="Storage Booster 2026" VerticalAlignment="Top" BorderThickness="0" Width="482" Height="65" FontSize="48" Background="{x:Null}" FontFamily="Georgia">
+                <TextBox.Effect>
+                    <DropShadowEffect Color="#FFAA6AB5" ShadowDepth="4"/>
+                </TextBox.Effect>
+                <TextBox.Foreground>
+                    <LinearGradientBrush EndPoint="0.5,1" StartPoint="0.5,0">
+                        <GradientStop Color="#FF00FFE2"/>
+                        <GradientStop Color="#FF5F5F5F" Offset="1"/>
+                    </LinearGradientBrush>
+                </TextBox.Foreground>
+            </TextBox>
         </Grid>
     </Border>
 </Window>
